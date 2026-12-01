@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17212b">
+<title>Smart Warehouse</title>
+<script src="vendor-js/jsQR.min.js"></script>
+<script src="vendor-js/qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#e4e7ea; --panel:#f7f8f9; --line:#c3c9ce; --ink:#17212b; --steel:#5b6770;
+  --orange:#d9480f; --green:#12805c; --red:#c92a2a; --amber:#a86a00; --shaft:#1f2a35;
+  --display:"Arial Narrow","Barlow Semi Condensed",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#12181f;--panel:#1b242d;--line:#33414d;--ink:#e8edf1;--steel:#93a1ad;--orange:#ff8a4c;--green:#3ecf9a;--red:#ff6b6b;--amber:#f0b44c;--shaft:#0c1116;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--body)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+h1{margin:0;font:700 22px/1 var(--display);letter-spacing:.01em}
+h2{margin:0 0 12px;font:700 18px/1.1 var(--display)}
+h3{margin:14px 0 8px;font:700 15px/1.1 var(--display)}
+.hidden{display:none !important}
+.muted{color:var(--steel)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-content:start}
+.wide{grid-column:1/-1}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:9px 14px;border-radius:5px;font-weight:600}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button.danger{background:var(--red);border-color:var(--red);color:#fff}
+button.stop{background:var(--red);border-color:var(--red);color:#fff;font:700 20px var(--display);padding:14px 22px}
+button.sm{padding:5px 10px;font-size:13px}
+input,select{padding:9px;border:1px solid var(--line);border-radius:5px;background:var(--bg);max-width:100%}
+label.f{display:block;margin:0 0 10px;font-weight:600;font-size:14px}
+label.f input,label.f select{display:block;width:100%;margin-top:4px;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.msg{margin:10px 0 0;padding:10px 12px;border-left:5px solid var(--steel);background:var(--bg);font-size:14px}
+.msg.err{border-color:var(--red)} .msg.ok{border-color:var(--green)} .msg.warn{border-color:var(--amber)}
+
+/* login */
+#loginView{min-height:100vh;display:grid;place-items:center;padding:16px}
+#loginView .card{width:100%;max-width:380px}
+
+/* app */
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-weight:600;font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--steel)}
+.pill.ok .dot{background:var(--green)} .pill.bad .dot{background:var(--red)}
+.status-tag.BAD{background:var(--red);color:#fff}.status-tag.WARN{background:var(--amber);color:#fff}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:700;background:var(--ink);color:var(--panel);text-transform:uppercase}
+.badge.staff{background:var(--steel)}
+.userbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px 0;max-width:1180px;margin:0 auto}
+nav button{border-radius:5px 5px 0 0;border-bottom:0}
+nav button[aria-selected="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:0 20px 32px}
+.tab{padding-top:16px}
+#alertBar{display:none;margin:12px 20px 0;padding:10px 14px;border-left:6px solid var(--red);background:var(--panel);font-weight:600}
+#alertBar.show{display:block}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+.kv dt{color:var(--steel)} .kv dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.big{font:700 40px/1 var(--display);font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
+.bar i.over{background:var(--red)}
+.big small{font:500 15px var(--body);color:var(--steel);margin-left:4px}
+
+/* scan */
+.cam{position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam video{width:100%;height:100%;object-fit:cover}
+.cam .hint{position:absolute;color:#cbd3da;font-size:14px;padding:12px;text-align:center}
+.cam .frame{position:absolute;inset:18% 18%;border:3px solid var(--orange);border-radius:8px;pointer-events:none}
+.status-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:700;font-size:13px;background:var(--line)}
+.status-tag.STORED{background:var(--green);color:#fff}.status-tag.OUT{background:var(--steel);color:#fff}
+.status-tag.REGISTERED{background:var(--amber);color:#fff}.status-tag.PENDING_IN,.status-tag.PENDING_OUT{background:var(--orange);color:#fff}
+.steps{list-style:none;margin:10px 0 0;padding:0}
+.steps li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+
+/* generate */
+.qr-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));margin-top:12px}
+.qr-item{border:1px dashed var(--steel);border-radius:6px;padding:10px;text-align:center;background:#fff;color:#000}
+.qr-item img{width:140px;height:140px;image-rendering:pixelated}
+.qr-item .t{font:600 12px/1.3 ui-monospace,Consolas,monospace;word-break:break-all}
+.qr-item .n{font-size:12px;color:#444}
+
+/* shaft */
+.shaft{position:relative;height:300px;background:var(--shaft);border-radius:4px;margin:4px 0 8px;overflow:hidden}
+.floor{position:absolute;left:0;right:0;height:0;border-top:2px dashed #5b6770}
+.floor span{position:absolute;right:8px;top:4px;font:600 13px var(--display);color:#aab5bf}
+#f2{top:34px} #f1{bottom:34px}
+.rail{position:absolute;top:0;bottom:0;width:6px;background:#2f3d4b}.rail.l{left:18px}.rail.r{right:18px}
+.slots{position:absolute;left:40px;right:40px;top:2px;height:28px;display:flex;gap:4px}
+.slot{flex:1;border:1px solid #5b6770;border-radius:2px}.slot.full{background:var(--orange);border-color:var(--orange)}
+#platform{position:absolute;left:34px;right:34px;height:14px;background:#cbd3da;border-radius:2px;transition:top .6s ease;box-shadow:0 2px 0 #7b8791}
+#platform.moving{background:var(--green)} #platform.halt{background:var(--red)}
+#cargo{position:absolute;left:50%;bottom:14px;width:46px;height:30px;margin-left:-23px;background:var(--orange);border-radius:2px;display:none}
+#cargo.on{display:block}
+
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--steel);font-weight:600;white-space:nowrap}
+.scroll{overflow-x:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+
+.btnlike{display:inline-block;padding:9px 14px;border:1px solid var(--ink);border-radius:5px;font-weight:600;background:var(--ink);color:var(--panel);cursor:pointer}
+button,.btnlike,nav button{touch-action:manipulation}
+@media (max-width:700px){
+  body{font-size:16px}
+  input,select,button{font-size:16px}
+  button{min-height:44px}
+  button.sm{min-height:38px}
+  .btnlike{min-height:44px;display:inline-flex;align-items:center}
+  header{padding:10px 12px}
+  header h1{font-size:18px}
+  .userbox{width:100%;justify-content:space-between}
+  main{padding:0 12px 96px}
+  .tab{padding-top:12px}
+  .card{padding:12px}
+  .grid{grid-template-columns:1fr}
+  .shaft{height:260px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:none;margin:0;gap:4px;flex-wrap:nowrap;
+      padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+  nav button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:12px;line-height:1.15;border-radius:6px;border:1px solid transparent;background:transparent}
+  nav button[aria-selected="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  .row input,.row select{flex:1 1 100% !important;width:100% !important}
+  #unitBox .row button,#tab-gen .row button,#tab-scan .row>button{flex:1 1 100%}
+  .qr-grid{grid-template-columns:repeat(2,1fr)}
+  .qr-item img{width:100%;height:auto;max-width:150px}
+  .seg{width:100%} .seg button{flex:1}
+  table.rt thead{display:none}
+  table.rt,table.rt tbody,table.rt tr,table.rt td{display:block;width:100%}
+  table.rt tr{border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-bottom:8px;background:var(--bg)}
+  table.rt td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;text-align:right}
+  table.rt td::before{content:attr(data-label);color:var(--steel);font-weight:600;text-align:left;flex:0 0 auto}
+  table.rt td[colspan]::before{content:none}
+}
+@media (prefers-reduced-motion:reduce){#platform{transition:none}}
+@media print{
+  body *{visibility:hidden}
+  #printArea,#printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0;width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================== LOGIN ============================== -->
+<section id="loginView">
+  <div class="card">
+    <h1>Smart Warehouse</h1>
+    <p class="muted" style="margin:6px 0 16px">Masuk sebagai admin atau staff.</p>
+    <label class="f">Username<input id="lUser" autocomplete="username" autocapitalize="none"></label>
+    <label class="f">Password<input id="lPass" type="password" autocomplete="current-password"></label>
+    <button class="primary" id="lBtn" style="width:100%">Masuk</button>
+    <div id="lMsg" class="msg err hidden"></div>
+  </div>
+</section>
+
+<!-- ============================== APP ============================== -->
+<div id="appView" class="hidden">
+  <header>
+    <h1>Smart Warehouse &middot; Lift Gudang</h1>
+    <div class="userbox">
+      <span class="pill" id="pDevice"><span class="dot"></span><span>Perangkat: ?</span></span>
+      <span id="uName" class="muted"></span><span id="uRole" class="badge"></span>
+      <button class="sm" id="btnPass">Ganti password</button>
+      <button class="sm" id="btnLogout">Keluar</button>
+    </div>
+  </header>
+  <div id="alertBar" role="alert"></div>
+
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-tab="scan" aria-selected="true">Scan QR</button>
+    <button role="tab" data-tab="gen" aria-selected="false">Generate QR</button>
+    <button role="tab" data-tab="dash" data-admin aria-selected="false">Dashboard</button>
+    <button role="tab" data-tab="stock" data-admin aria-selected="false">Stok &amp; Riwayat</button>
+    <button role="tab" data-tab="users" data-admin aria-selected="false">Pengguna</button>
+  </nav>
+
+  <main>
+  <!-- ---------------- SCAN ---------------- -->
+  <section id="tab-scan" class="tab">
+    <div class="grid">
+      <div class="card">
+        <h2>Scan QR barang</h2>
+        <div class="cam">
+          <video id="video" playsinline muted></video>
+          <div class="frame hidden" id="camFrame"></div>
+          <div class="hint" id="camHint">Kamera belum aktif</div>
+        </div>
+        <div class="row">
+          <button class="primary" id="btnCam">Nyalakan kamera</button>
+          <label class="muted" style="cursor:pointer">
+            <input type="file" id="fileQr" accept="image/*" capture="environment" class="hidden">
+            <span class="btnlike">Foto QR (kamera HP)</span>
+          </label>
+        </div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">Kamera langsung hanya berfungsi di <b>localhost</b> atau HTTPS. Dari HP lewat alamat IP biasa, gunakan tombol <b>Foto QR</b> atau input manual.</p>
+        <h3>Input manual</h3>
+        <div class="row" style="margin-top:0">
+          <input id="manualQr" placeholder="WH|SKU-001|000001" style="flex:1;min-width:180px" autocapitalize="characters">
+          <button id="btnManual">Cek</button>
+        </div>
+        <canvas id="scanCanvas" class="hidden"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Unit &amp; transaksi</h2>
+        <div id="unitEmpty" class="muted">Belum ada QR yang dipindai.</div>
+        <div id="unitBox" class="hidden">
+          <dl class="kv">
+            <dt>QR</dt><dd id="uQr" style="word-break:break-all"></dd>
+            <dt>Barang</dt><dd id="uItem"></dd>
+            <dt>Status unit</dt><dd id="uStatus"></dd>
+            <dt>Posisi rak</dt><dd id="uLevel"></dd>
+          </dl>
+          <div class="row">
+            <button class="primary" id="btnStore">STORE (simpan ke rak)</button>
+            <button class="primary" id="btnRetrieve">RETRIEVE (ambil dari rak)</button>
+          </div>
+        </div>
+        <div id="scanMsg" class="msg hidden"></div>
+        <ul class="steps hidden" id="txnBox"></ul>
+        <div id="txnHint" class="msg warn hidden"></div>
+        <h3>Status lift</h3>
+        <dl class="kv">
+          <dt>Perangkat</dt><dd id="sDev">-</dd>
+          <dt>Mode</dt><dd id="sMode">-</dd>
+          <dt>Alur</dt><dd id="sFlow">-</dd>
+          <dt>Posisi</dt><dd id="sPos">-</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------- GENERATE ---------------- -->
+  <section id="tab-gen" class="tab hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>Generate QR</h2>
+        <ol class="muted" style="margin:0 0 12px;padding-left:20px;font-size:14px">
+          <li>Isi barang (SKU) di tab <b>Stok &amp; Riwayat</b></li>
+          <li>Buat label QR di sini</li>
+          <li>Pindai di tab <b>Scan QR</b></li>
+        </ol>
+        <label class="f">Barang (SKU)<select id="gItem"></select></label>
+        <div id="genGuide" class="msg warn hidden"><span id="genGuideText"></span>
+          <div class="row"><button class="sm primary hidden" id="btnGoStock">Buka Stok &amp; Riwayat</button></div></div>
+        <label class="f">Jumlah label (1-100)<input id="gCount" type="number" min="1" max="100" value="1"></label>
+        <div class="row" style="margin-top:0">
+          <button class="primary" id="btnGen">Generate</button>
+          <button id="btnPrint" disabled>Cetak label</button>
+        </div>
+        <div id="genMsg" class="msg hidden"></div>
+        <p class="muted" style="font-size:13px">Format QR: <code>WH|SKU|SERIAL</code>. Nomor serial berlanjut otomatis dari yang terakhir.</p>
+      </div>
+      <div class="card wide" id="genResultCard" style="display:none">
+        <h2>Hasil</h2>
+        <div id="printArea"><div class="qr-grid" id="qrGrid"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------- DASHBOARD (admin) ---------------- -->
+  <section id="tab-dash" class="tab hidden">
+    <div class="grid">
+      <section class="card">
+        <h2>Posisi lift</h2>
+        <div class="shaft">
+          <div class="rail l"></div><div class="rail r"></div>
+          <div class="slots" id="slots"></div>
+          <div class="floor" id="f2"><span>Lantai 2</span></div>
+          <div class="floor" id="f1"><span>Lantai 1</span></div>
+          <div id="platform"><div id="cargo"></div></div>
+        </div>
+        <div class="muted" style="font-size:13px">Kotak oranye = slot terisi di Lantai 2 (dari Ultrasonik 3).</div>
+      </section>
+      <section class="card">
+        <h2>Status</h2>
+        <dl class="kv">
+          <dt>Perangkat</dt><dd id="dDev">-</dd>
+          <dt>Posisi</dt><dd id="dPos">-</dd>
+          <dt>Level</dt><dd id="dLevel">-</dd>
+          <dt>Alur</dt><dd id="dFlow">-</dd>
+          <dt>Mode</dt><dd id="dMode">-</dd>
+          <dt>Driver</dt><dd id="dEn">-</dd>
+          <dt>Jarak U2</dt><dd id="dU2">-</dd>
+          <dt>Terakhir terlihat</dt><dd id="dSeen">-</dd>
+        </dl>
+      </section>
+      <section class="card">
+        <h2>Beban &amp; rak Lantai 2</h2>
+        <div class="big"><span id="dW">0</span><small>gram</small></div>
+        <div class="bar"><i id="dBar"></i></div>
+        <dl class="kv" style="margin-top:10px">
+          <dt>Batas beban</dt><dd id="dMax">-</dd>
+          <dt>Barang di platform</dt><dd id="dItem">-</dd>
+          <dt>Slot kosong</dt><dd id="dSlots">-</dd>
+          <dt>Stok (perangkat)</dt><dd id="dStock">-</dd>
+          <dt>Jarak U3</dt><dd id="dU3">-</dd>
+        </dl>
+      </section>
+      <section class="card wide" id="mqttCard">
+        <h2>Koneksi MQTT</h2>
+        <dl class="kv">
+          <dt>Web &rarr; server backend</dt><dd id="mApi">-</dd>
+          <dt>Perangkat (ESP32)</dt><dd id="mDev">-</dd>
+          <dt>Data terakhir diterima</dt><dd id="mAge">-</dd>
+          <dt>Device ID</dt><dd id="mId">-</dd>
+        </dl>
+        <div class="row"><button class="primary" id="btnMqttTest">Uji koneksi MQTT (8 detik)</button></div>
+        <div id="mqttResult" class="msg hidden"></div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">Uji ini hanya mengamati telemetri yang masuk (ESP32 mengirim tiap &plusmn;2 detik). Tidak ada perintah yang dikirim dan motor tidak bergerak.</p>
+      </section>
+      <section class="card wide">
+        <h2>Kendali</h2>
+        <div class="row" style="margin-top:0">
+          <button class="stop" id="cStop">EMERGENCY STOP</button>
+          <button id="cReset">Reset alarm</button>
+          <button id="cTare">Tare load cell</button>
+          <button id="cHome">Home</button>
+        </div>
+        <div class="row">
+          <span>Mode</span>
+          <div class="seg" role="group" aria-label="Mode operasi">
+            <button id="cAuto" aria-pressed="false">AUTO</button>
+            <button id="cMan" aria-pressed="false">MANUAL</button>
+          </div>
+          <span class="muted">Gerak manual (mode MANUAL):</span>
+          <button id="cUp1">Ke Lantai 1</button>
+          <button id="cUp2">Ke Lantai 2</button>
+          <button id="cJogUp">Jog naik</button>
+          <button id="cJogDown">Jog turun</button>
+        </div>
+        <div id="ctlMsg" class="msg hidden"></div>
+      </section>
+      <section class="card wide">
+        <h2>Alarm</h2>
+        <div class="scroll"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Pesan</th><th>Status</th><th></th></tr></thead><tbody id="alarmBody"></tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ---------------- STOK (admin) ---------------- -->
+  <section id="tab-stock" class="tab hidden">
+    <div class="grid">
+      <section class="card wide">
+        <h2>Master barang &amp; stok</h2>
+        <div class="scroll"><table><thead><tr><th>SKU</th><th>Nama</th><th>Kategori</th><th>Berat (g)</th><th>Min stok</th><th>Stok di rak</th><th></th></tr></thead><tbody id="itemBody"></tbody></table></div>
+        <h3 id="itemFormTitle">Tambah barang</h3>
+        <div class="row" style="margin-top:0">
+          <input id="nSku" placeholder="SKU (mis. SKU-001)" style="width:150px">
+          <input id="nName" placeholder="Nama barang" style="flex:1;min-width:150px">
+          <input id="nCat" placeholder="Kategori" style="width:130px">
+          <input id="nWeight" type="number" min="0" step="0.1" placeholder="Berat (g)" style="width:110px">
+          <input id="nMin" type="number" min="0" placeholder="Min stok" style="width:100px">
+          <input id="nTol" type="number" min="0" step="0.1" placeholder="Toleransi berat % (10)" style="width:150px">
+          <button class="primary" id="btnAddItem">Simpan</button>
+          <button class="hidden" id="btnCancelEdit">Batal</button>
+        </div>
+        <div id="itemMsg" class="msg hidden"></div>
+        <div class="row"><button class="sm primary hidden" id="btnToGen">Lanjut: buat QR untuk barang ini</button></div>
+      </section>
+      <section class="card wide hidden" id="unitsCard">
+        <h2>Unit / QR: <span id="unitsTitle"></span> <button class="sm" id="btnUnitsClose" style="margin-left:8px">Tutup</button></h2>
+        <div class="scroll"><table><thead id="unitHead"></thead><tbody id="unitBody"></tbody></table></div>
+        <div id="unitMsg" class="msg hidden"></div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">Unit hanya bisa dihapus selama berstatus REGISTERED (belum pernah disimpan ke rak). Unit yang sudah punya riwayat dipertahankan demi penelusuran.</p>
+      </section>
+      <section class="card">
+        <h2>Level rak</h2>
+        <div class="scroll"><table><thead><tr><th>Level</th><th>Kapasitas</th><th>Terisi</th><th>Kosong</th></tr></thead><tbody id="levelBody"></tbody></table></div>
+      </section>
+      <section class="card wide">
+        <h2>Riwayat pergerakan <button class="sm" id="btnMovRefresh" style="margin-left:8px">Muat ulang</button></h2>
+        <div class="scroll"><table><thead><tr><th>Waktu</th><th>Tipe</th><th>SKU</th><th>Serial</th><th>Level</th><th>Berat</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="movBody"></tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ---------------- PENGGUNA (admin) ---------------- -->
+  <section id="tab-users" class="tab hidden">
+    <div class="grid">
+      <section class="card wide">
+        <h2>Akun</h2>
+        <div class="scroll"><table><thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Aktif</th><th>Login terakhir</th><th></th></tr></thead><tbody id="userBody"></tbody></table></div>
+        <h3>Tambah akun</h3>
+        <div class="row" style="margin-top:0">
+          <input id="aUser" placeholder="Username" style="width:150px" autocapitalize="none">
+          <input id="aName" placeholder="Nama lengkap" style="flex:1;min-width:150px">
+          <input id="aPass" type="password" placeholder="Password (min 10)" style="width:170px" autocomplete="new-password">
+          <select id="aRole"><option value="staff">staff</option><option value="admin">admin</option></select>
+          <button class="primary" id="btnAddUser">Tambah</button>
+        </div>
+        <div id="userMsg" class="msg hidden"></div>
+      </section>
+      <section class="card wide">
+        <h2>Pengaturan sistem</h2>
+        <div id="setBox" class="muted">Memuat...</div>
+        <div class="row"><button class="primary hidden" id="btnSaveSet">Simpan pengaturan</button></div>
+        <div id="setMsg" class="msg hidden"></div>
+      </section>
+    </div>
+  </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+// ===== Konfigurasi tampilan lift: samakan dengan firmware =====
+// (hanya dipakai saat lift di tengah jalan; posisi Lantai 1/2 diambil dari position_status)
+const U2_FLOOR2 = 3.8, U2_FLOOR1 = 19.6, U2_VALID_MAX = 30.0;   // sama dengan firmware (.ino)
+const EXPECTED_DEVICE_ID = "SMART-WH-LIFT-01";   // DEVICE_ID di firmware
+const MAX_WEIGHT_G = 3000;   // samakan dengan firmware (batas beban platform)
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d = 1) => (typeof n === "number" && isFinite(n)) ? n.toFixed(d) : "-";
+const fdate = s => { if (!s) return "-"; const d = new Date(s); return isNaN(d) ? "-" : d.toLocaleString("id-ID"); };
+
+let token = localStorage.getItem("wh_token") || "";
+let me = null;
+let activeTab = "scan";
+let lastLift = null, lastApiOk = true, skewMs = 0;
+
+function show(el, on) { el.classList.toggle("hidden", !on); }
+function setMsg(id, text, cls) {
+  const el = $(id);
+  if (!text) { show(el, false); return; }
+  el.className = "msg " + (cls || "");
+  el.textContent = text;
+}
+
+// ===== API =====
+async function api(path, method = "GET", body) {
+  const opt = { method, headers: { "Content-Type": "application/json" } };
+  if (token) opt.headers.Authorization = "Bearer " + token;
+  if (body !== undefined) opt.body = JSON.stringify(body);
+  let res;
+  try { res = await fetch("/api/v1" + path, opt); }
+  catch (e) { throw new Error("Tidak dapat terhubung ke server"); }
+  const sd = Date.parse(res.headers.get("Date") || ""); if (!isNaN(sd)) skewMs = sd - Date.now();   // koreksi jam HP vs server
+  let j = null;
+  try { j = await res.json(); } catch (e) { /* bukan JSON */ }
+  if (res.status === 401 && path !== "/auth/login") { logout(true); throw new Error("Sesi berakhir, silakan login ulang"); }
+  if (!res.ok || (j && j.error)) throw new Error((j && j.error && j.error.message) || ("Kesalahan " + res.status));
+  return j ? j.data : null;
+}
+
+// ===== Login / sesi =====
+async function doLogin() {
+  setMsg("lMsg", "");
+  const username = $("lUser").value.trim(), password = $("lPass").value;
+  if (!username || !password) { setMsg("lMsg", "Username dan password wajib diisi", "err"); return; }
+  $("lBtn").disabled = true;
+  try {
+    const d = await api("/auth/login", "POST", { username, password });
+    token = d.token; localStorage.setItem("wh_token", token);
+    me = d.user; $("lPass").value = "";
+    enterApp();
+  } catch (e) { setMsg("lMsg", e.message, "err"); }
+  $("lBtn").disabled = false;
+}
+function logout(expired) {
+  token = ""; me = null; ackSeen = undefined; localStorage.removeItem("wh_token");
+  stopCamera(); stopTxnPoll();
+  show($("appView"), false); show($("loginView"), true);
+  if (expired) setMsg("lMsg", "Sesi berakhir, silakan login ulang", "warn");
+}
+async function boot() {
+  if (!token) return;
+  try { me = await api("/auth/me"); enterApp(); } catch (e) { /* tetap di login */ }
+}
+function enterApp() {
+  show($("loginView"), false); show($("appView"), true);
+  $("uName").textContent = me.full_name || me.username;
+  $("uRole").textContent = me.role; $("uRole").className = "badge " + me.role;
+  const isAdmin = me.role === "admin";
+  document.querySelectorAll("[data-admin]").forEach(b => show(b, isAdmin));
+  selectTab("scan");
+  pollLift(); loadItemsForGen();
+}
+
+// ===== Tab =====
+function selectTab(name) {
+  if (["dash", "stock", "users"].includes(name) && (!me || me.role !== "admin")) name = "scan";
+  activeTab = name;
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  ["scan", "gen", "dash", "stock", "users"].forEach(t => show($("tab-" + t), t === name));
+  if (name !== "scan") stopCamera();
+  if (name === "gen") loadItemsForGen();
+  if (name === "dash") { loadAlarms(); if (lastLift) renderDash(lastLift); }
+  if (name === "stock") { loadItems(); loadLevels(); loadMovements(); }
+  if (name === "users") { loadUsers(); loadSettings(); }
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) selectTab(b.dataset.tab); });
+
+// ===== Status lift (polling untuk semua role) =====
+const POS = { FLOOR_1: "Lantai 1", FLOOR_2: "Lantai 2", MOVING_TO_FLOOR_2: "Bergerak naik", MOVING_TO_FLOOR_1: "Bergerak turun",
+  MID_TRANSIT_STOPPED: "Berhenti di tengah", JOG_UP: "Jog naik", JOG_DOWN: "Jog turun" };
+const ALERTS = {
+  EMERGENCY_STOP_TRIGGERED: "Emergency stop aktif. Motor berhenti. Reset alarm setelah area aman.",
+  ERR_ALIGNMENT_TIMEOUT: "Lift tidak menemukan Lantai 2. Periksa sensor Ultrasonik 2 dan arah motor.",
+  ERR_HOME_ALIGNMENT_TIMEOUT: "Lift tidak menemukan Lantai 1. Periksa sensor Ultrasonik 2 dan arah motor.",
+  ERR_OVERWEIGHT: "Beban melebihi batas. Angkat sebagian barang dari platform.",
+  ERR_FLOOR_2_FULL: "Lantai 2 penuh. Kosongkan rak terlebih dahulu.",
+  WARN_WAIT_U3_TIMEOUT: "Lift menunggu barang di Lantai 2 terlalu lama."
+};
+let pollTimer = null;
+async function pollLift() {
+  clearTimeout(pollTimer);
+  if (!me) return;
+  try { lastLift = await api("/lift/status"); lastApiOk = true; renderLift(lastLift); }
+  catch (e) { lastLift = null; lastApiOk = false; setPill(false, "Server tidak terjangkau"); renderMqtt(null); }
+  pollTimer = setTimeout(pollLift, 2000);
+}
+function setPill(ok, text) { const p = $("pDevice"); p.className = "pill " + (ok ? "ok" : "bad"); p.lastElementChild.textContent = text; }
+function renderLift(d) {
+  const online = d.status === "online";
+  const age = lastSeenAge(d);
+  if (online && age !== null && age > 10) setPill(false, "Perangkat: data basi (" + Math.round(age) + " dtk)");
+  else setPill(online, "Perangkat: " + (online ? "online" : "offline"));
+  renderMqtt(d);
+  $("sDev").textContent = online ? "online" : "offline";
+  $("sMode").textContent = d.mode || "-";
+  $("sFlow").textContent = d.flow_state || "-";
+  $("sPos").textContent = POS[d.position_status] || d.position_status || "-";
+  const bar = $("alertBar");
+  if (d.active_alert) { bar.textContent = ALERTS[d.active_alert] || d.active_alert; bar.className = "show"; }
+  else bar.className = "";
+  showAck(d);
+  if (activeTab === "dash") renderDash(d);
+}
+// Tampilkan penolakan dari firmware (mis. tare ditolak karena platform tidak kosong).
+// Ack lama yang sudah ada saat halaman dibuka diabaikan.
+let ackSeen;   // undefined = belum pernah polling
+function showAck(d) {
+  const a = d.last_ack;
+  const key = a ? a.command_id + "|" + a.at : "";
+  if (ackSeen === undefined) { ackSeen = key; return; }
+  if (key === ackSeen) return;
+  ackSeen = key;
+  if (a && a.status === "REJECTED") setMsg("ctlMsg", "Ditolak perangkat: " + (a.message || a.reason_code), "err");
+}
+
+// ===== Cek koneksi MQTT =====
+const tag = (cls, t) => `<span class="status-tag ${cls}">${esc(t)}</span>`;
+function lastSeenAge(d) {
+  if (!d || !d.last_seen) return null;
+  const t = new Date(d.last_seen);
+  if (isNaN(t) || t.getFullYear() < 2000) return null;   // waktu nol = belum pernah menerima data
+  return Math.max(0, (Date.now() + skewMs - t.getTime()) / 1000);
+}
+function renderMqtt(d) {
+  $("mApi").innerHTML = lastApiOk ? tag("STORED", "terhubung") : tag("BAD", "tidak terjangkau");
+  if (!d) { $("mDev").textContent = "-"; $("mAge").textContent = "-"; $("mId").textContent = "-"; return; }
+  $("mDev").innerHTML = d.status === "online" ? tag("STORED", "online") : tag("BAD", "offline");
+  const age = lastSeenAge(d);
+  $("mAge").innerHTML = age === null ? tag("BAD", "belum pernah menerima data")
+    : esc(Math.round(age) + " detik lalu ") + (age > 10 ? tag("WARN", "basi") : tag("STORED", "segar"));
+  $("mId").textContent = d.device_id || "-";
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let mqttTesting = false;
+$("btnMqttTest").onclick = async () => {
+  if (mqttTesting) return;
+  mqttTesting = true; $("btnMqttTest").disabled = true;
+  const SECS = 8; let fails = 0, changes = 0, lastKey = null, last = null;
+  for (let i = 0; i < SECS; i++) {
+    setMsg("mqttResult", "Mengamati telemetri... " + (SECS - i) + " detik", "warn");
+    try {
+      const d = await api("/lift/status"); last = d;
+      const key = d.last_seen + "|" + d.recorded_at;
+      if (lastKey !== null && key !== lastKey) changes++;
+      lastKey = key;
+    } catch (e) { fails++; }
+    await sleep(1000);
+  }
+  let text, cls;
+  if (fails === SECS) {
+    text = "Web tidak bisa menghubungi server backend. Pastikan 'go run .' masih berjalan dan alamat yang dibuka benar (localhost / IP WiFi / alamat Tailscale).";
+    cls = "err";
+  } else if (changes > 0) {
+    const every = (SECS / changes).toFixed(1);
+    text = "MQTT OK: telemetri masuk " + changes + " kali dalam " + SECS + " detik (kira-kira tiap " + every + " detik).";
+    cls = "ok";
+    if (last.device_id && last.device_id !== EXPECTED_DEVICE_ID)
+      text += " Device ID \"" + last.device_id + "\" berbeda dari firmware asli (" + EXPECTED_DEVICE_ID + "), kemungkinan itu simulator. Jalankan backend dengan ENABLE_SIMULATOR=false untuk memakai ESP32.";
+  } else if (last && last.status === "online") {
+    text = "Status online tetapi tidak ada telemetri baru dalam " + SECS + " detik. ESP32 mungkin tersendat; lihat serial monitor.";
+    cls = "warn";
+  } else {
+    const age = lastSeenAge(last);
+    text = "Tidak ada data dari perangkat" + (age === null ? " (belum pernah menerima data sejak backend dinyalakan)." : " (data terakhir " + Math.round(age) + " detik lalu).") +
+      " Cek berurutan: (1) log backend tidak lagi menulis 'embedded virtual state' dan MQTT_BROKER sama dengan di firmware; (2) MQTT_TOPIC_PREFIX sama dengan topik di firmware; (3) ESP32 tersambung WiFi dan broker (serial monitor: 'Terhubung!').";
+    cls = "err";
+  }
+  setMsg("mqttResult", text, cls);
+  mqttTesting = false; $("btnMqttTest").disabled = false;
+};
+
+// ===== Dashboard (admin) =====
+let lastU2 = U2_FLOOR1;
+function drawSlots(max, empty) {
+  const el = $("slots"); el.innerHTML = "";
+  const filled = Math.max(0, max - empty);
+  for (let i = 0; i < max; i++) { const s = document.createElement("div"); s.className = "slot" + (i < filled ? " full" : ""); el.appendChild(s); }
+}
+function renderDash(d) {
+  const online = d.status === "online";
+  $("dDev").textContent = online ? "online" : "offline";
+  $("dPos").textContent = POS[d.position_status] || d.position_status || "-";
+  $("dLevel").textContent = d.current_level ?? "-";
+  $("dFlow").textContent = d.flow_state || "-";
+  $("dMode").textContent = d.mode || "-";
+  $("dEn").textContent = d.enabled ? "Aktif" : "Mati";
+  const u2 = d.distance_cm;
+  $("dU2").textContent = (typeof u2 === "number" && u2 >= U2_VALID_MAX) ? fmt(u2) + " cm (tidak valid)" : fmt(u2) + " cm";
+  $("dSeen").textContent = fdate(d.last_seen);
+  $("dW").textContent = fmt(d.weight_g);
+  const wpct = typeof d.weight_g === "number" ? Math.min(100, Math.max(0, d.weight_g / MAX_WEIGHT_G * 100)) : 0;
+  $("dBar").style.width = wpct + "%";
+  $("dBar").className = (d.active_alert === "ERR_OVERWEIGHT" || d.weight_g > MAX_WEIGHT_G) ? "over" : "";
+  $("dMax").textContent = MAX_WEIGHT_G + " g";
+  $("dItem").textContent = d.item_on_platform ? "Ya" : "Tidak";
+  $("dSlots").textContent = d.floor2_free_slots ?? "-";
+  $("dStock").textContent = d.device_stock_count ?? "-";
+  $("dU3").textContent = fmt(d.u3_distance_cm) + " cm";
+  $("cargo").className = d.item_on_platform ? "on" : "";
+  drawSlots(4, typeof d.floor2_free_slots === "number" ? d.floor2_free_slots : 4);
+
+  // posisi platform
+  const shaft = document.querySelector(".shaft"), p = $("platform");
+  const top = 34, bottom = shaft.clientHeight - 34 - p.offsetHeight;
+  let pct;
+  if (d.position_status === "FLOOR_1") pct = 1;
+  else if (d.position_status === "FLOOR_2") pct = 0;
+  else {
+    if (typeof u2 === "number" && u2 < U2_VALID_MAX) lastU2 = u2;
+    pct = (lastU2 - U2_FLOOR2) / (U2_FLOOR1 - U2_FLOOR2);
+  }
+  pct = Math.min(1, Math.max(0, isNaN(pct) ? 1 : pct));
+  p.style.top = (top + pct * (bottom - top)) + "px";
+  const halt = d.estop || ["EMERGENCY_STOP_TRIGGERED", "ERR_ALIGNMENT_TIMEOUT", "ERR_HOME_ALIGNMENT_TIMEOUT"].includes(d.active_alert);
+  p.className = halt ? "halt" : (/MOVING|JOG/.test(d.position_status || "") ? "moving" : "");
+  $("cAuto").setAttribute("aria-pressed", d.mode === "AUTO");
+  $("cMan").setAttribute("aria-pressed", d.mode === "MANUAL");
+}
+async function ctl(path, body, okText) {
+  try {
+    const d = await api(path, "POST", body);
+    if (d && d.device_online === false) setMsg("ctlMsg", okText + ", tetapi perangkat OFFLINE: perintah mungkin tidak diterima", "warn");
+    else setMsg("ctlMsg", okText, "ok");
+  }
+  catch (e) { setMsg("ctlMsg", e.message, "err"); }
+  setTimeout(pollLift, 400);
+}
+$("cStop").onclick = () => ctl("/lift/stop", {}, "Perintah Emergency Stop dikirim");
+$("cReset").onclick = () => { if (confirm("Pastikan area lift sudah aman. Reset alarm?")) ctl("/lift/reset", {}, "Perintah reset alarm dikirim"); };
+$("cTare").onclick = () => ctl("/lift/tare", {}, "Perintah tare dikirim");
+$("cHome").onclick = () => ctl("/lift/home", {}, "Perintah home dikirim");
+$("cAuto").onclick = () => ctl("/lift/mode", { mode: "AUTO" }, "Mode AUTO");
+$("cMan").onclick = () => ctl("/lift/mode", { mode: "MANUAL" }, "Mode MANUAL");
+$("cUp1").onclick = () => ctl("/lift/move", { target_level: 1 }, "Lift menuju Lantai 1");
+$("cUp2").onclick = () => ctl("/lift/move", { target_level: 2 }, "Lift menuju Lantai 2");
+$("cJogUp").onclick = () => ctl("/lift/jog", { direction: "UP" }, "Jog naik");
+$("cJogDown").onclick = () => ctl("/lift/jog", { direction: "DOWN" }, "Jog turun");
+
+async function loadAlarms() {
+  try {
+    const rows = await api("/alarms");
+    $("alarmBody").innerHTML = (rows && rows.length) ? rows.slice(0, 30).map(a =>
+      `<tr><td>${esc(fdate(a.created_at))}</td><td>${esc(a.type)}</td><td>${esc(a.message)}</td>
+       <td>${a.is_acknowledged ? "Diakui oleh " + esc(a.acknowledged_by || "") : "Baru"}</td>
+       <td>${a.is_acknowledged ? "" : `<button class="sm" data-ack="${a.id}">Akui</button>`}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="muted">Tidak ada alarm.</td></tr>`;
+  } catch (e) { $("alarmBody").innerHTML = `<tr><td colspan="5" class="muted">${esc(e.message)}</td></tr>`; }
+}
+$("alarmBody").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ack]"); if (!b) return;
+  try { await api("/alarms/" + b.dataset.ack + "/ack", "PATCH", {}); } catch (err) { setMsg("ctlMsg", err.message, "err"); }
+  loadAlarms();
+});
+
+// ===== Stok & riwayat (admin) =====
+let itemsCache = {}, editId = null, unitsItemId = null;
+async function loadItems() {
+  try {
+    const rows = await api("/items");
+    itemsCache = {}; (rows || []).forEach(i => itemsCache[i.id] = i);
+    $("itemBody").innerHTML = (rows && rows.length) ? rows.map(i =>
+      `<tr><td>${esc(i.sku)}</td><td>${esc(i.name)}</td><td>${esc(i.category)}</td><td>${fmt(i.expected_weight_g)}</td><td>${esc(i.min_stock)}</td><td><b>${esc(i.current_stock ?? 0)}</b></td>
+      <td><button class="sm" data-edit="${i.id}">Edit</button> <button class="sm" data-units="${i.id}">Unit</button> <button class="sm danger" data-delitem="${i.id}">Hapus</button></td></tr>`).join("")
+      : `<tr><td colspan="7" class="muted">Belum ada barang.</td></tr>`;
+  } catch (e) { $("itemBody").innerHTML = `<tr><td colspan="7" class="muted">${esc(e.message)}</td></tr>`; }
+}
+function setEditMode(item) {
+  editId = item ? item.id : null;
+  $("itemFormTitle").textContent = item ? "Edit barang: " + item.sku : "Tambah barang";
+  $("btnAddItem").textContent = item ? "Perbarui" : "Simpan";
+  show($("btnCancelEdit"), !!item);
+  $("nSku").readOnly = !!item;   // SKU tertanam di QR yang sudah dicetak, jadi tidak diubah
+  $("nSku").value = item ? item.sku : ""; $("nName").value = item ? item.name : "";
+  $("nCat").value = item ? (item.category || "") : ""; $("nWeight").value = item ? (item.expected_weight_g ?? "") : "";
+  $("nMin").value = item ? (item.min_stock ?? "") : ""; $("nTol").value = item ? (item.weight_tolerance_pct ?? "") : "";
+  show($("btnToGen"), false);
+}
+$("btnCancelEdit").onclick = () => { setEditMode(null); setMsg("itemMsg", ""); };
+$("itemBody").addEventListener("click", async e => {
+  const ed = e.target.closest("[data-edit]"), un = e.target.closest("[data-units]"), dl = e.target.closest("[data-delitem]");
+  if (ed) { setEditMode(itemsCache[ed.dataset.edit]); $("nName").focus(); window.scrollTo({ top: $("itemFormTitle").offsetTop - 80, behavior: "smooth" }); }
+  else if (un) { openUnits(un.dataset.units); }
+  else if (dl) {
+    const it = itemsCache[dl.dataset.delitem];
+    if (!it || !confirm("Hapus barang " + it.sku + " (" + it.name + ")?")) return;
+    try {
+      await api("/items/" + it.id, "DELETE");
+      setMsg("itemMsg", "Barang " + it.sku + " dihapus", "ok");
+      if (editId === it.id) setEditMode(null);
+      if (unitsItemId === it.id) show($("unitsCard"), false);
+      loadItems(); loadItemsForGen();
+    } catch (err) { setMsg("itemMsg", err.message, "err"); }
+  }
+});
+
+// ----- Unit / QR per barang -----
+async function openUnits(id) {
+  unitsItemId = Number(id);
+  const it = itemsCache[id];
+  $("unitsTitle").textContent = it ? it.sku + " - " + it.name : "";
+  show($("unitsCard"), true); setMsg("unitMsg", "");
+  $("unitHead").innerHTML = ""; $("unitBody").innerHTML = `<tr><td class="muted">Memuat...</td></tr>`;
+  try {
+    const rows = await api("/items/" + id + "/units");
+    if (!rows || !rows.length) { $("unitBody").innerHTML = `<tr><td class="muted">Belum ada unit. Buat di tab Generate QR.</td></tr>`; return; }
+    const hide = new Set(["item_id", "updated_at"]);
+    const cols = Object.keys(rows[0]).filter(c => !hide.has(c));
+    $("unitHead").innerHTML = "<tr>" + cols.map(c => `<th>${esc(c)}</th>`).join("") + "<th></th></tr>";
+    $("unitBody").innerHTML = rows.map(u => "<tr>" + cols.map(c => {
+      const v = u[c];
+      if (c === "status") return `<td><span class="status-tag ${esc(v)}">${esc(v)}</span></td>`;
+      if (/_at$/.test(c)) return `<td>${esc(fdate(v))}</td>`;
+      return `<td>${esc(v ?? "-")}</td>`;
+    }).join("") + `<td><button class="sm danger" data-delunit="${esc(u.id)}" ${u.status === "REGISTERED" ? "" : "disabled"}>Hapus</button></td></tr>`).join("");
+    $("unitsCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (e) { $("unitBody").innerHTML = `<tr><td class="muted">${esc(e.message)}</td></tr>`; }
+}
+$("btnUnitsClose").onclick = () => { show($("unitsCard"), false); unitsItemId = null; };
+$("unitBody").addEventListener("click", async e => {
+  const b = e.target.closest("[data-delunit]"); if (!b || b.disabled) return;
+  if (!confirm("Hapus unit/QR ini? Label QR yang sudah dicetak tidak berlaku lagi.")) return;
+  try { await api("/units/" + b.dataset.delunit, "DELETE"); setMsg("unitMsg", "Unit dihapus", "ok"); openUnits(unitsItemId); }
+  catch (err) { setMsg("unitMsg", err.message, "err"); }
+});
+async function loadLevels() {
+  try {
+    const rows = await api("/stock/levels");
+    $("levelBody").innerHTML = (rows || []).map(l =>
+      `<tr><td>${esc(l.level)}${l.is_input_area ? " (area input)" : ""}</td><td>${esc(l.capacity)}</td><td>${esc(l.occupied_count)}</td><td>${esc(l.available_slot)}</td></tr>`).join("");
+  } catch (e) { $("levelBody").innerHTML = `<tr><td colspan="4" class="muted">${esc(e.message)}</td></tr>`; }
+}
+async function loadMovements() {
+  try {
+    const d = await api("/movements?limit=50");
+    const rows = (d && d.items) || [];
+    $("movBody").innerHTML = rows.length ? rows.map(m =>
+      `<tr><td>${esc(fdate(m.created_at))}</td><td>${esc(m.type)}</td><td>${esc(m.sku)}</td><td>${esc(m.serial)}</td><td>${esc(m.level ?? "-")}</td><td>${m.weight_g == null ? "-" : fmt(m.weight_g)}</td><td>${esc(m.status)}</td><td>${esc(m.note)}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="muted">Belum ada pergerakan.</td></tr>`;
+  } catch (e) { $("movBody").innerHTML = `<tr><td colspan="8" class="muted">${esc(e.message)}</td></tr>`; }
+}
+$("btnMovRefresh").onclick = loadMovements;
+let lastSavedSku = "";
+$("btnToGen").onclick = async () => {
+  await loadItemsForGen();
+  const o = [...$("gItem").options].find(x => x.textContent.startsWith(lastSavedSku + " "));
+  if (o) $("gItem").value = o.value;
+  selectTab("gen");
+};
+$("btnAddItem").onclick = async () => {
+  const body = { sku: $("nSku").value.trim(), name: $("nName").value.trim(), category: $("nCat").value.trim(),
+    expected_weight_g: parseFloat($("nWeight").value) || 0, min_stock: parseInt($("nMin").value, 10) || 0 };
+  const tol = parseFloat($("nTol").value); if (tol > 0) body.weight_tolerance_pct = tol;
+  if (!body.sku || !body.name) { setMsg("itemMsg", "SKU dan nama wajib diisi", "err"); return; }
+  try {
+    if (editId) {
+      await api("/items/" + editId, "PUT", body);
+      setMsg("itemMsg", "Barang " + body.sku + " diperbarui", "ok");
+      setEditMode(null);
+    } else {
+      await api("/items", "POST", body);
+      setMsg("itemMsg", "Barang " + body.sku + " tersimpan", "ok");
+      lastSavedSku = body.sku; show($("btnToGen"), true);
+      ["nSku", "nName", "nCat", "nWeight", "nMin", "nTol"].forEach(i => $(i).value = "");
+    }
+    loadItems(); loadItemsForGen();
+  } catch (e) { setMsg("itemMsg", e.message, "err"); }
+};
+
+// ===== Pengaturan sistem (admin) =====
+let settingKeys = [];
+async function loadSettings() {
+  try {
+    let d = await api("/settings");
+    if (Array.isArray(d)) { const o = {}; d.forEach(x => o[x.key ?? x.setting_key ?? x.name] = x.value ?? x.setting_value); d = o; }
+    settingKeys = Object.keys(d || {}).sort();
+    $("setBox").className = "";
+    $("setBox").innerHTML = settingKeys.length ? settingKeys.map(k =>
+      `<label class="f">${esc(k)}<input data-set="${esc(k)}" value="${esc(d[k])}"></label>`).join("") : `<span class="muted">Belum ada pengaturan.</span>`;
+    show($("btnSaveSet"), settingKeys.length > 0);
+  } catch (e) { $("setBox").textContent = e.message; }
+}
+$("btnSaveSet").onclick = async () => {
+  const body = {}; document.querySelectorAll("[data-set]").forEach(i => body[i.dataset.set] = i.value);
+  try { await api("/settings", "PUT", body); setMsg("setMsg", "Pengaturan tersimpan", "ok"); loadSettings(); }
+  catch (e) { setMsg("setMsg", e.message, "err"); }
+};
+
+// ===== Pengguna (admin) =====
+async function loadUsers() {
+  try {
+    const rows = await api("/users");
+    $("userBody").innerHTML = rows.map(u => {
+      const self = me && u.id === me.id;
+      return `<tr><td>${esc(u.username)}${self ? " (Anda)" : ""}</td><td>${esc(u.full_name)}</td><td><span class="badge ${esc(u.role)}">${esc(u.role)}</span></td>
+        <td>${u.is_active ? "Ya" : "Tidak"}</td><td>${esc(fdate(u.last_login))}</td>
+        <td>${self ? "" : `<button class="sm" data-toggle="${u.id}" data-active="${u.is_active ? 0 : 1}">${u.is_active ? "Nonaktifkan" : "Aktifkan"}</button>
+        <button class="sm danger" data-del="${u.id}" data-name="${esc(u.username)}">Hapus</button>`}</td></tr>`;
+    }).join("");
+  } catch (e) { $("userBody").innerHTML = `<tr><td colspan="6" class="muted">${esc(e.message)}</td></tr>`; }
+}
+$("userBody").addEventListener("click", async e => {
+  const t = e.target.closest("[data-toggle]"), d = e.target.closest("[data-del]");
+  try {
+    if (t) await api("/users/" + t.dataset.toggle + "/active", "PATCH", { active: t.dataset.active === "1" });
+    else if (d) { if (!confirm("Hapus akun " + d.dataset.name + "?")) return; await api("/users/" + d.dataset.del, "DELETE"); }
+    else return;
+    setMsg("userMsg", "");
+  } catch (err) { setMsg("userMsg", err.message, "err"); }
+  loadUsers();
+});
+$("btnAddUser").onclick = async () => {
+  const body = { username: $("aUser").value.trim(), full_name: $("aName").value.trim(), password: $("aPass").value, role: $("aRole").value };
+  try {
+    await api("/users", "POST", body);
+    setMsg("userMsg", "Akun " + body.username + " dibuat", "ok");
+    ["aUser", "aName", "aPass"].forEach(i => $(i).value = "");
+    loadUsers();
+  } catch (e) { setMsg("userMsg", e.message, "err"); }
+};
+$("btnPass").onclick = async () => {
+  const oldp = prompt("Password lama:"); if (oldp === null) return;
+  const newp = prompt("Password baru (10-128 karakter):"); if (newp === null) return;
+  try {
+    const d = await api("/auth/password", "POST", { old_password: oldp, new_password: newp });
+    if (d && d.token) { token = d.token; localStorage.setItem("wh_token", token); }   // token lama sudah dibatalkan server
+    alert("Password berhasil diganti. Perangkat lain perlu login ulang.");
+  }
+  catch (e) { alert(e.message); }
+};
+
+// ===== Generate QR =====
+let genUnits = [];
+async function loadItemsForGen() {
+  try {
+    const rows = await api("/items");
+    const sel = $("gItem"), prev = sel.value, has = !!(rows && rows.length);
+    sel.innerHTML = has ? rows.map(i => `<option value="${i.id}">${esc(i.sku)} - ${esc(i.name)}</option>`).join("")
+      : `<option value="">(belum ada barang)</option>`;
+    if (prev) sel.value = prev;
+    $("btnGen").disabled = !has; $("gCount").disabled = !has;
+    show($("genGuide"), !has);
+    if (!has) {
+      const admin = me && me.role === "admin";
+      $("genGuideText").textContent = admin
+        ? "Belum ada barang. Isi dulu di tab Stok & Riwayat (Tambah barang), lalu kembali ke sini."
+        : "Belum ada barang. Minta admin menambah barang (SKU) di Stok & Riwayat terlebih dahulu.";
+      show($("btnGoStock"), admin);
+    }
+  } catch (e) { setMsg("genMsg", e.message, "err"); }
+}
+$("btnGoStock").onclick = () => selectTab("stock");
+function qrImg(text) {
+  if (typeof qrcode !== "function") return null;
+  const q = qrcode(0, "M"); q.addData(text); q.make();
+  return q.createDataURL(5, 2);
+}
+$("btnGen").onclick = async () => {
+  const id = $("gItem").value;
+  const count = Math.min(100, Math.max(1, parseInt($("gCount").value, 10) || 1));
+  if (!id) { setMsg("genMsg", "Pilih barang terlebih dahulu", "err"); return; }
+  if (typeof qrcode !== "function") { setMsg("genMsg", "Library QR belum termuat (cek koneksi internet / lihat README)", "err"); return; }
+  $("btnGen").disabled = true;
+  try {
+    const units = await api("/items/" + id + "/units", "POST", { count });
+    genUnits = units || [];
+    $("qrGrid").innerHTML = genUnits.map(u =>
+      `<div class="qr-item"><img alt="QR ${esc(u.qr_code)}" src="${qrImg(u.qr_code)}"><div class="t">${esc(u.qr_code)}</div><div class="n">${esc(u.item_name || "")}</div></div>`).join("");
+    $("genResultCard").style.display = genUnits.length ? "" : "none";
+    $("btnPrint").disabled = !genUnits.length;
+    setMsg("genMsg", genUnits.length ? genUnits.length + " QR dibuat" : "Tidak ada QR baru dibuat", genUnits.length ? "ok" : "warn");
+  } catch (e) { setMsg("genMsg", e.message, "err"); }
+  $("btnGen").disabled = false;
+};
+$("btnPrint").onclick = () => window.print();
+
+// ===== Scan QR =====
+const QR_RE = /^WH\|[^|]+\|[^|]+$/;
+let stream = null, scanning = false, lastCode = "", lastCodeAt = 0, currentQr = "", currentUnit = null;
+
+async function startCamera() {
+  if (typeof jsQR !== "function") { setMsg("scanMsg", "Library scanner belum termuat (cek koneksi internet / lihat README). Gunakan input manual.", "err"); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setMsg("scanMsg", "Kamera tidak tersedia di alamat ini (butuh localhost atau HTTPS). Gunakan Foto QR atau input manual.", "warn"); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    const v = $("video"); v.srcObject = stream; await v.play();
+    show($("camHint"), false); show($("camFrame"), true);
+    $("btnCam").textContent = "Matikan kamera";
+    scanning = true; requestAnimationFrame(scanLoop);
+  } catch (e) { setMsg("scanMsg", "Kamera tidak dapat dibuka: " + e.message, "err"); }
+}
+function stopCamera() {
+  scanning = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const v = $("video"); if (v) v.srcObject = null;
+  show($("camHint"), true); show($("camFrame"), false);
+  $("btnCam").textContent = "Nyalakan kamera";
+}
+function scanLoop() {
+  if (!scanning) return;
+  const v = $("video"), c = $("scanCanvas");
+  if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth) {
+    const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth);
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const r = jsQR(img.data, w, h, { inversionAttempts: "dontInvert" });
+    if (r && r.data) {
+      const now = Date.now();
+      if (r.data !== lastCode || now - lastCodeAt > 3000) { lastCode = r.data; lastCodeAt = now; onCode(r.data); }
+    }
+  }
+  requestAnimationFrame(scanLoop);
+}
+$("btnCam").onclick = () => scanning ? stopCamera() : startCamera();
+$("fileQr").onchange = e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (typeof jsQR !== "function") { setMsg("scanMsg", "Library scanner belum termuat. Gunakan input manual.", "err"); return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const c = $("scanCanvas"), max = 900, s = Math.min(1, max / Math.max(im.width, im.height));
+    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(im, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height);
+    const r = jsQR(d.data, c.width, c.height, { inversionAttempts: "attemptBoth" });
+    URL.revokeObjectURL(url);
+    if (r && r.data) onCode(r.data); else setMsg("scanMsg", "QR tidak terbaca pada foto. Coba lebih dekat dan terang.", "err");
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); setMsg("scanMsg", "File gambar tidak dapat dibaca", "err"); };
+  im.src = url;
+};
+$("btnManual").onclick = () => { const v = $("manualQr").value.trim(); if (v) onCode(v); };
+$("manualQr").addEventListener("keydown", e => { if (e.key === "Enter") $("btnManual").click(); });
+
+async function onCode(raw) {
+  const qr = raw.trim();
+  stopTxnPoll(); show($("txnBox"), false); show($("txnHint"), false);
+  if (!QR_RE.test(qr)) { setMsg("scanMsg", "Format QR tidak valid (harus WH|SKU|SERIAL): " + qr, "err"); return; }
+  currentQr = qr; currentUnit = null;
+  setMsg("scanMsg", "");
+  try {
+    currentUnit = await api("/units/" + encodeURIComponent(qr));
+    showUnit(currentUnit);
+  } catch (e) {
+    // belum terdaftar: STORE akan mendaftarkannya otomatis bila SKU-nya ada di master
+    currentUnit = null;
+    showUnit(null);
+    setMsg("scanMsg", e.message + ". Anda tetap bisa menekan STORE bila SKU terdaftar.", "warn");
+  }
+}
+function showUnit(u) {
+  show($("unitEmpty"), false); show($("unitBox"), true);
+  const parts = currentQr.split("|");
+  $("uQr").textContent = currentQr;
+  $("uItem").textContent = u ? ((u.sku || parts[1]) + (u.item_name ? " - " + u.item_name : "")) : parts[1];
+  const st = u ? u.status : "BELUM TERDAFTAR";
+  $("uStatus").innerHTML = `<span class="status-tag ${esc(st)}">${esc(st)}</span>`;
+  $("uLevel").textContent = (u && u.level != null) ? "Level " + u.level : "-";
+  $("btnStore").disabled = !!(u && (u.status === "STORED" || u.status === "PENDING_IN" || u.status === "PENDING_OUT"));
+  $("btnRetrieve").disabled = !(u && u.status === "STORED");
+}
+async function sendTxn(action) {
+  if (!currentQr) return;
+  $("btnStore").disabled = true; $("btnRetrieve").disabled = true;
+  setMsg("scanMsg", "");
+  try {
+    const d = await api("/commands", "POST", { qr: currentQr, action });
+    setMsg("scanMsg", action + " dikirim (" + d.command_id + ")", "ok");
+    const hint = action === "STORE"
+      ? "Letakkan barang di platform Lantai 1. Lift naik otomatis; pindahkan barang ke rak di Lantai 2."
+      : "Lift menuju Lantai 2. Letakkan barang dari rak ke platform, lift turun otomatis; ambil barang di Lantai 1.";
+    $("txnHint").textContent = hint; show($("txnHint"), true);
+    startTxnPoll(d.command_id);
+  } catch (e) {
+    setMsg("scanMsg", e.message, "err");
+    if (currentQr) onCodeRefresh();
+  }
+}
+async function onCodeRefresh() {
+  try { currentUnit = await api("/units/" + encodeURIComponent(currentQr)); showUnit(currentUnit); } catch (e) { showUnit(null); }
+}
+$("btnStore").onclick = () => sendTxn("STORE");
+$("btnRetrieve").onclick = () => sendTxn("RETRIEVE");
+
+let txnTimer = null;
+function stopTxnPoll() { clearTimeout(txnTimer); txnTimer = null; }
+function startTxnPoll(cmdId) {
+  stopTxnPoll();
+  let n = 0;
+  const tick = async () => {
+    n++;
+    try {
+      const c = await api("/commands/" + encodeURIComponent(cmdId));
+      show($("txnBox"), true);
+      $("txnBox").innerHTML = `<li><span>Perintah</span><b>${esc(c.command_id)}</b></li><li><span>Aksi</span><b>${esc(c.action)}</b></li>
+        <li><span>Status</span><b>${esc(c.status)}</b></li>` + (c.fault_reason ? `<li><span>Alasan gagal</span><b>${esc(c.fault_reason)}</b></li>` : "");
+      if (c.status === "COMPLETE" || c.status === "FAILED") {
+        show($("txnHint"), false);
+        setMsg("scanMsg", c.status === "COMPLETE" ? "Transaksi selesai." : "Transaksi gagal: " + (c.fault_reason || "tidak diketahui"), c.status === "COMPLETE" ? "ok" : "err");
+        onCodeRefresh(); stopTxnPoll(); return;
+      }
+    } catch (e) { /* abaikan satu kegagalan polling */ }
+    if (n < 400) txnTimer = setTimeout(tick, 1500);
+  };
+  tick();
+}
+
+// ===== Tabel jadi kartu di HP =====
+function labelTables() {
+  document.querySelectorAll("table").forEach(t => {
+    t.classList.add("rt");
+    const h = [...t.querySelectorAll("thead th")].map(x => x.textContent.trim());
+    t.querySelectorAll("tbody tr").forEach(tr => [...tr.children].forEach((td, i) => { if (h[i] && !td.dataset.label) td.dataset.label = h[i]; }));
+  });
+}
+const tblObs = new MutationObserver(labelTables);
+document.querySelectorAll("tbody").forEach(tb => tblObs.observe(tb, { childList: true }));
+labelTables();
+
+// ===== Event awal =====
+$("lBtn").onclick = doLogin;
+$("lPass").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+$("lUser").addEventListener("keydown", e => { if (e.key === "Enter") $("lPass").focus(); });
+$("btnLogout").onclick = () => logout(false);
+window.addEventListener("resize", () => { if (activeTab === "dash" && lastLift) renderDash(lastLift); });
+boot();
+</script>
+</body>
+</html>
